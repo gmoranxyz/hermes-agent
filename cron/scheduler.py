@@ -2836,10 +2836,20 @@ def run_job(
     # Cron output delivery itself reads job["origin"] directly via
     # _resolve_origin(job) and the HERMES_CRON_AUTO_DELIVER_* vars set
     # below, so clearing HERMES_SESSION_* here does not affect delivery.
+    # A one-shot cron run has no persistent channel to route a detached
+    # background completion back to after the turn ends: the scheduler captures
+    # the agent's final response, delivers it, and the session is gone. Declaring
+    # async_delivery=False makes delegate_task(background=true) / terminal
+    # notify_on_complete fall back to SYNCHRONOUS execution (see
+    # async_delivery_supported() and delegate_tool.py's stateless-fallback), so a
+    # job that fans out subagents actually waits for and reports their results
+    # instead of orphaning them. Without this, cron reported async as supported
+    # (the "CLI/cron return True" default) and background fan-outs were lost.
     _ctx_tokens = set_session_vars(
         platform="",
         chat_id="",
         chat_name="",
+        async_delivery=False,
     )
     _cron_delivery_vars = (
         "HERMES_CRON_AUTO_DELIVER_PLATFORM",
